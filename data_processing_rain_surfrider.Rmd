@@ -1,0 +1,158 @@
+---
+title: "data_processing_rain_surfrider"
+author: "Zach White"
+date: "2026-12-07"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+## R Markdown
+
+# this file will join together the dataset containing average daily rainfall in SLO region with surfrider collection data. This is the dataset that will be used for model-building. 
+
+
+# load libraries
+```{r}
+
+library(dplyr)
+library(ggplot2)
+library(readxl)
+library(stringr)
+library(plotly)
+
+```
+
+
+# load data
+```{r}
+
+rain <- read.csv('rainfall_data.csv')
+sr <- read.csv('surfrider_historical_data.csv')
+
+```
+
+
+# we need to reformat the date column in rain to match the way the date column in sr is formatted 
+# so that we can left join rain on sr
+```{r}
+
+rain2 <- rain %>%
+  mutate(
+  DATE.TIME = str_extract(DATE.TIME, "^[^ ]+")
+) 
+rain2$DATE.TIME <- str_remove_all(rain2$DATE.TIME, "\\s+")
+
+rain2 <- rain2 %>%
+  rename(collection.date = DATE.TIME)
+
+```
+
+
+# create a lag variable in the rain data that represents the previous day rainfall
+```{r}
+
+rain2$avg_rainfall_lag <- lag(rain2$avg_rainfall)
+rain2$avg_rainfall_lag2 <- lag(rain2$avg_rainfall_lag)
+rain2$avg_rainfall_lag3 <- lag(rain2$avg_rainfall_lag2)
+rain2$avg_rainfall_lag4 <- lag(rain2$avg_rainfall_lag3)
+rain2$avg_rainfall_lag5 <- lag(rain2$avg_rainfall_lag4)
+rain2$avg_rainfall_lag6 <- lag(rain2$avg_rainfall_lag5)
+rain2$avg_rainfall_lag7 <- lag(rain2$avg_rainfall_lag6)
+rain2$avg_rainfall_lag8 <- lag(rain2$avg_rainfall_lag7)
+rain2$avg_rainfall_lag9 <- lag(rain2$avg_rainfall_lag8)
+rain2$avg_rainfall_lag10 <- lag(rain2$avg_rainfall_lag9)
+
+```
+
+
+
+# left join the rain data onto the surfrider data
+```{r}
+
+sr_data_final <- left_join(sr, rain2, by = "collection.date")
+
+```
+
+
+# get distribution of rainfall
+```{r}
+
+table(sr_data_final$avg_rainfall)
+
+sum(is.na(sr_data_final$avg_rainfall))
+
+sum(is.na(sr_data_final$Enterococcus..mpn.100mL.))
+
+sr_data_final <- sr_data_final %>%
+  filter(!is.na(Enterococcus..mpn.100mL.))
+sr_data_final
+
+sum(is.na(sr_data_final$Enterococcus..mpn.100mL.))
+
+```
+
+
+```{r}
+# all the nas are from 2001 or 2002 - we can remove these
+na_df <- sr_data_final %>%
+  filter(is.na(avg_rainfall))
+
+sr_data_final <- sr_data_final %>%
+  filter(!is.na(avg_rainfall))
+
+```
+
+
+# what is the sample size per site
+```{r}
+
+table(sr_data_final$site.name)
+
+```
+# we should figure out which sites we won't be testing
+
+
+# filter it out to sites with # of samples greater than 
+```{r}
+
+sr_data_final <- sr_data_final %>%
+  filter(site.name != 'Arroyo Grande Creek: 22nd Street Bridge' &
+         site.name != 'Arroyo Grande Creek: Beach Outfall' &
+         site.name != 'Arroyo Grande Creek: Lagoon' & 
+         site.name != 'Shamel Park'
+  )
+table(sr_data_final$site.name)
+
+```
+
+
+
+# distribution of enterococcus
+```{r}
+
+table(sr_data_final$Enterococcus..mpn.100mL.)
+
+p <- ggplot(sr_data_final, aes(Enterococcus..mpn.100mL.)) +
+  geom_histogram(na.rm = TRUE)  # explicitly ignore NAs
+
+ggplotly(p) %>% rangeslider()
+
+```
+
+# 
+
+
+# write the final dataframe that we will use for the lag model
+```{r}
+
+write.csv(sr_data_final, 'sr_rain_data.csv', row.names=FALSE)
+
+```
+
+
+
+
+

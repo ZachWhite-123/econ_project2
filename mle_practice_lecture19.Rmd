@@ -1,0 +1,118 @@
+---
+title: "mle_practice_lecture19"
+author: "Zach White"
+date: "2026-12-10"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+## R Markdown
+```{r}
+
+library(numDeriv)
+
+```
+
+# custom deriv function
+```{r}
+
+numderiv = function(fun, x){
+    signx = if (x == 0) 1 else sign(x)
+    h = sqrt(.Machine$double.eps) * signx * max(abs(x), 1)
+    x1 = x + h
+    g = (fun(x1) - fun(x))/(x1 - x)
+    return(g)
+}
+
+```
+
+
+# MLE example for student ability question
+```{r}
+
+# difficulty parameter for each question
+difficulty = c(1.863, 0.789, 1.457, 0.52, 1.988)
+# suppose a student got the first 4 right and last wrong
+results = c(1,1,1,1,0)
+
+llfun = function(par) {
+  # we are using MLE for one variable
+  theta = par[1]
+  
+  # this is the pdf for a given theta
+  pdf = exp(theta-difficulty)/(1+exp(theta-difficulty))
+  
+  # evaluate the likelihood of seeing the observed data given a theta
+  like = results*pdf + (1-results)*(1-pdf)
+  
+  # return the sum of the log likelihood
+  return (sum(log(like)))
+}
+
+# what is this line doing?
+# initial guess for theta is 0
+res = optim(0,
+            function(par) - llfun(par),
+            method = "Nelder-Mead"
+  
+)
+res$par
+
+```
+
+
+# example - bisection algorithm
+```{r}
+
+# starting guesses
+th = c(-5, 5)
+
+# LL of starting guesses
+c(llfun(th[1]), llfun(th[2]))
+
+# check gradient at starting values
+c(numderiv(llfun, th[1]), numderiv(llfun, (th[2])))
+
+for (num in 1:1e6) {
+  # calculate the current midpoint of theta values we are considering
+  running_midpoint = mean(th)
+  
+  # calculate the slope of our log likelohood function with the midpoint as theta
+  gradient = numderiv(llfun, running_midpoint)
+  
+  # stop the algorithm if the slope roughly = 0
+  if (abs(gradient) < 1e-6) break
+  # if the slope at the midpoint is positive
+  if (gradient > 0) {
+    th[1] = running_midpoint
+  }
+  # if the slope at the midpoint is negative
+  if (gradient < 0) {
+    th[2] = running_midpoint
+  }
+}
+print(running_midpoint)
+print(llfun(running_midpoint))
+print(num)
+
+```
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

@@ -1,0 +1,242 @@
+---
+title: "final_data_analysis_TS_trial2"
+author: "Zach White"
+date: "2026-12-16"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+
+# install libraries
+```{r}
+
+library(sandwich)
+library(lmtest)
+library(fixest)
+library(fredr)
+library(dplyr)
+
+```
+
+
+
+# 1-4
+```{r}
+
+library(wooldridge)
+dat = wooldridge::k401ksubs
+#dat
+
+model1 = lm(nettfa ~ inc + age + male + e401k, data = dat)
+summary(model1)
+
+# a 
+# R-squared: 0.1718
+
+```
+
+
+# 2
+```{r}
+
+bp <- bptest(model1)
+# in BP test -> Test stat = nR-squared
+# so R-squared = Test Stat / n
+bp$statistic / nobs(model1)
+# D
+bp
+# 3 - E
+
+# 4
+coeftest(model1, vcov. = vcovHC(model1, type = 'HC0'))
+
+
+```
+
+
+# 5 - 7
+```{r}
+
+dat = wooldridge::jtrain
+dat
+
+model2 = feols(log(scrap) ~ d88 + d89 + grant + grant_1 + log(sales) + log(employ) | fcode,
+            cluster = "fcode",
+            data = dat)
+summary(model2)
+
+# 5 -> C
+# 6 -> C
+# 7 -> C
+
+```
+
+
+# 8-11
+```{r}
+
+dat = fredr("FPIC1",
+observation_start = as.Date("2007-01-01"),
+observation_end = as.Date("2025-12-31"),
+units = "pca")
+#dat
+
+# 8
+# add a lag variable 
+dat$lag_value <- lag(dat$value)
+model3 <- lm(value ~ lag_value, data = dat)
+summary(model3)
+dat
+
+# C
+
+# 9
+# coef ^ h = 0.5
+# h = ln(0.5)/ln(ln(p))
+log(0.5) / log(0.4175)
+
+# 10
+# h0: 1.37
+# do this one by hand
+rho_null = exp(log(0.5)/0.47)
+rho_hat = 0.4175
+
+test_stat = (rho_hat - rho_null) / 0.1071
+2*(1-pnorm(abs(test_stat)))
+# B
+
+# 11
+mu = 1.7319 / (1-0.4175)
+mu
+# A
+
+
+```
+
+
+# 12-15
+```{r}
+
+y_data = fredr("HOUST",
+observation_start = as.Date("2012-05-01"),
+observation_end = as.Date("2026-10-01"),
+frequency = "m",
+units = "pc1") %>%
+select(date, value) %>%
+rename(starts = value)
+x_data = fredr("PERMIT",
+observation_start = as.Date("2012-05-01"),
+observation_end = as.Date("2026-10-01"),
+frequency = "m",
+units = "pc1") %>%
+select(date, value) %>%
+rename(permits = value)
+dat = inner_join(y_data, x_data, by = "date")
+
+```
+
+
+# 12-15
+```{r}
+
+model5 = lm(starts ~ permits, data = dat)
+summary(model5)
+
+# 13
+test_stat = (0.83941 - 1) / 0.06057
+test_stat
+
+# 14
+acf(residuals(model5))
+
+# 15
+coeftest(model5, vcov. = vcovHAC(model5))
+
+test_stat = (0.839414 - 1) / 0.063943
+test_stat
+  
+```
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

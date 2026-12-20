@@ -1,0 +1,164 @@
+---
+title: "rain_data_prep"
+author: "Zach White"
+date: "2026-12-07"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+
+# load packages
+```{r}
+
+library(dplyr)
+library(ggplot2)
+library(readxl)
+
+```
+
+
+
+# load data (daily rainfall from 2010-01-01 until 2026-12-05)
+# each dataframe represents rainfall from a specific sensor
+# note that sensors are set up at different times
+```{r}
+
+blm <- read_excel('BLM_45.xlsx')
+nip <- read_excel('NIP_45.xlsx')
+pas <- read_excel('PAS_45.xlsx')
+psb <- read_excel('PSB_45.xlsx')
+smb <- read_excel('SMB_45.xlsx')
+
+```
+# BLM date range: 2010-01-01 : 2026-12-05
+# NIP date range: 2025-09-30 : 2026-12-05
+# PAS date range: 2010-01-01 : 2026-12-05
+# PSB date range: 2012-08-01 : 2026-12-05
+# SMB date range: 2010-01-01 : 2026-12-05
+
+
+# left join the data with fewer days onto the data with more days?
+```{r}
+
+# merge 1 with 2
+# merge 1&2 with 3
+# merge 1&2&3 with 4
+# merge 1&2&3&4 with 5
+
+library(dplyr)
+
+blm <- blm %>%
+  rename_with(~ paste0(.x, "_blm"), -all_of("DATE TIME"))
+
+nip <- nip %>%
+  rename_with(~ paste0(.x, "_nip"), -all_of("DATE TIME"))
+
+pas <- pas %>%
+  rename_with(~ paste0(.x, "_pas"), -all_of("DATE TIME"))
+
+psb <- psb %>%
+  rename_with(~ paste0(.x, "_psb"), -all_of("DATE TIME"))
+
+smb <- smb %>%
+  rename_with(~ paste0(.x, "_smb"), -all_of("DATE TIME"))
+
+
+first_merge <- merge(blm, nip, by='DATE TIME', all.x=TRUE)
+second_merge <- merge(first_merge, pas, by='DATE TIME', all.x=TRUE)
+third_merge <- merge(second_merge, psb, by='DATE TIME', all.x=TRUE)
+final_merge <- merge(third_merge, smb, by='DATE TIME', all.x=TRUE)
+
+```
+
+
+# make a histogram of daily rainfall to check for outliers
+```{r}
+
+# covert each rainfall variable for each column to type numeric
+final_merge$VALUE_blm <- as.double(final_merge$VALUE_blm)
+final_merge$VALUE_nip <- as.double(final_merge$VALUE_nip)
+final_merge$VALUE_pas <- as.double(final_merge$VALUE_pas)
+final_merge$VALUE_psb <- as.double(final_merge$VALUE_psb)
+final_merge$VALUE_smb <- as.double(final_merge$VALUE_smb)
+
+```
+
+
+```{r}
+
+hist(final_merge$VALUE_blm)
+hist(final_merge$VALUE_nip)
+hist(final_merge$VALUE_pas)
+hist(final_merge$VALUE_psb)
+hist(final_merge$VALUE_smb)
+
+```
+
+```{r}
+
+max(final_merge$VALUE_smb, na.rm = TRUE)
+outliers_smb <- final_merge %>%
+  filter(
+    VALUE_smb > 100
+  )
+outliers_smb
+# this day seems to be a typo for whoever was entering data - convert to na
+final_merge$VALUE_smb[final_merge$VALUE_smb > 100] <- NA
+max(final_merge$VALUE_smb, na.rm = TRUE)
+
+# new max is 8.68
+
+```
+
+
+# creates a column in the dataframe representing average rainfall for each day across sites with data available
+```{r}
+
+final_merge$avg_rainfall <- rowMeans(
+  final_merge[, c("VALUE_blm", "VALUE_nip", "VALUE_pas",
+                  "VALUE_psb", "VALUE_smb")],
+  na.rm = TRUE
+)
+
+```
+
+
+# only keep relevant columns
+```{r}
+
+final_df <- final_merge %>%
+  select(
+    c(`DATE TIME`, avg_rainfall)
+  )
+
+```
+
+
+# histogram of average rainfall across the 5 sites
+```{r}
+
+hist(final_df$avg_rainfall)
+
+```
+
+
+# write the dataframe of average rainfall per day for the sites to a CSV
+```{r}
+
+write.csv(final_df, 'rainfall_data.csv', row.names=FALSE)
+
+```
+
+
+
+
+
+
+
+
+
+
+

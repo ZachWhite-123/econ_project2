@@ -1,0 +1,296 @@
+---
+title: "final_data_analysis_MLE"
+author: "Zach White"
+date: "2026-12-16"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+```{r}
+
+library(numDeriv)
+
+```
+
+
+
+
+# 1-5
+```{r}
+
+library(quantmod)
+library(dplyr)
+prices = getSymbols("GS",
+from = as.Date("2024-06-16"),
+to = as.Date("2026-12-14"),
+auto.assign = FALSE)
+returns = 100*as.vector(dailyReturn(Ad(prices)))
+n = length(returns)
+dat = data.frame(
+date = as.Date(index(prices))[3:n],
+r = returns[3:n],
+lr = lag(returns)[3:n]
+)
+dat
+
+```
+
+
+# 1
+```{r}
+
+mean_return = mean(dat$r)
+mean_return
+# 1-> 0.1172%
+
+# 2
+# model returns in period t as return = mean + et
+# where et ~ N(0, variancet)
+# and variancet is modeled as w + alpha*shock^2(t-1)
+
+# we are assuming the errors in time t ~ N(mean, variance)
+dat$error = dat$r - mean_return
+
+dat$error_squared = dat$error^2
+
+dat$lag_error_squared = lag(dat$error_squared)
+
+dat
+
+# Note -> since each error has a variancet, and the return is just a function of mean and error, then returns ~ N(mean, variancet)
+
+llfun = function(par) {
+  # we need to estimate the mean
+  mean = par[1]
+  # variance is a function of w and alpha which we need to estimate
+  # w is part of the function for variance
+  w = par[2]
+  # need to estimate alpha
+  alpha = par[3]
+  
+  # this needs to be inside this function. Any time you have a statistic that is a function of a variable were looking to optimize have it in the function
+  lag_error_squared = (dat$lr - mean)^2
+  
+  likelihood = dnorm(dat$r, mean = mean, sd = sqrt(w + alpha*lag_error_squared))
+  
+  return (-sum(log(likelihood)))
+}
+
+# method L-BFGS-B lets you specify the bounds
+mle_results = optim(c(mean_return, 1, 0.1), 
+                    llfun, 
+                    method = "L-BFGS-B",
+                    lower = c(-Inf, 0.000001, 0.000001),
+                    upper = c(Inf, Inf, 0.999999))
+mle_results
+
+
+```
+
+
+# 2 (repeated)
+```{r}
+
+llfun = function(par) {
+  # we are estimating 3 models in this parameter:
+    # mean return 
+    # w (baseline variation in squared errors)
+    # alpha (how much squared error in period t-1 affects variation in error for t)
+  # mean
+  mean = par[1]
+  # w 
+  w = par[2]
+  # alpha
+  alpha = par[3]
+
+  # squared errors
+  running_squared_error_lag = (dat$lr - mean)^2
+  
+  running_variance_estimate = w + alpha*running_squared_error_lag
+  
+  # probability of seeing our data given parameters
+  # note -> rt ~ N(mean, variance)
+  likelihood = dnorm(dat$r, mean = mean, sd = sqrt(running_variance_estimate))
+  
+  return (-sum(log(likelihood)))
+}
+
+results = optim(c(mean(dat$r), 1, 0.1), llfun, method = 'L-BFGS-B',
+                lower = c(-Inf, 0.000000001, 0.000000001),
+                upper = c(Inf, Inf, 0.9999999999))
+results
+
+```
+
+
+# 3
+```{r}
+
+# memorize this one for ARCH model 
+# 2 / 1 - 3
+results$par[2] + results$par[3]
+results$par[2] / (1 - results$par[3])
+# e
+
+```
+
+
+# 4
+```{r}
+
+# adds a column to each row of the variance of returns for that day
+dat$variance_day_t = results$par[2] + results$par[3]*(dat$lr - results$par[1])^2
+
+highest_volotility = dat %>%
+  filter(variance_day_t == max(variance_day_t))
+
+highest_volotility
+
+
+
+```
+
+
+# 5
+```{r}
+
+# slice_tail gets the last row
+last_day = dat %>%
+  slice_tail(n=1)
+
+last_day
+
+next_day_variance = sqrt(results$par[2] + results$par[3]*(last_day$r - results$par[1])^2)
+
+next_day_variance
+
+# c 
+
+```
+
+
+# 6
+```{r}
+
+data = c(0.26, 0.10, 0.48, 0.41, 0.30, 0.47)
+pdf_func <- function(theta) {
+  likelihood = (theta*4.3)*data^(theta-1)*(1-(data)^theta)^3.3
+  return (sum(log(likelihood)))
+}
+
+pdf_func(2.16)
+pdf_func(1.23)
+pdf_func(2.33)
+pdf_func(1.43)
+pdf_func(1.99)
+
+# E does
+
+# 7
+
+```
+
+
+```{r}
+
+data = c(0.26, 0.10, 0.48, 0.41, 0.30, 0.47)
+llfun <- function(par) {
+  theta = par[1]
+  
+  likelihood = (theta*4.3)*data^(theta-1)*(1-(data)^theta)^3.3
+  
+  return (-sum(log(likelihood)))
+}
+
+results = optim(c(0.0001), 
+                llfun,
+                method = "L-BFGS-B",
+                lower = 0.0000001,
+                upper = Inf)
+results
+
+# 8 -> 1.744
+
+#7 answer 8 then 7
+-grad(llfun, x = 1.3)
+
+```
+
+
+#9
+```{r}
+
+data = c(0.14, 1.37, 0.03, 1.38, 0.10, 1.67, 1.77)
+
+llfun <- function(theta) {
+  
+  likelihood = theta * exp(-theta*data)
+  
+  return (sum(log(likelihood)))
+}
+
+llfun(1.21)
+
+```
+
+
+# 10
+```{r}
+
+data = c(0.14, 1.37, 0.03, 1.38, 0.10, 1.67, 1.77)
+
+llfun <- function(par) {
+  
+  theta = par[1]
+  
+  likelihood = theta * exp(-theta*data)
+  
+  return (-sum(log(likelihood)))
+}
+
+results = optim(c(0.00001),
+                llfun,
+                method='L-BFGS-B',
+                lower = 0.0000001,
+                upper = Inf)
+
+results
+
+# 10 -> A
+
+```
+
+# 11 -> memorize this one
+```{r}
+
+lambda_hat = results$par[1]
+lambda_hat
+H = hessian(llfun, lambda_hat)
+
+variance = solve(H)
+
+se = sqrt(diag(variance))
+se
+
+# 12
+z = (lambda_hat - 1.4) / se
+
+# 13
+pval = 2*(1-pnorm(abs(z)))
+pval
+
+```
+
+
+
+
+
+
+
+
+
+
+

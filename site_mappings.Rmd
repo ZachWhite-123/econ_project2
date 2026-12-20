@@ -1,0 +1,150 @@
+---
+title: "site_mappings"
+author: "Zach White"
+date: "2026-12-06"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+# load packages
+```{r}
+
+library(dplyr)
+library(sf)
+library(ggplot2)
+library(leaflet)
+library(readxl)
+
+```
+
+
+# load data
+```{r}
+
+surfrider <- read.csv('surfrider_historical_data.csv')
+#gov <- read_excel('safetoswim_geomeans_2020-present.csv.xlsx')
+
+file <- "safetoswim_geomeans_2020-present.csv.xlsx"
+
+# Import only columns D, AK, and AL
+gov <- read_excel(
+  file,
+  col_types = ifelse(
+    1:81 %in% c(4, 37, 38),
+    "guess",
+    "skip"
+  )
+)
+
+```
+
+
+
+# df of rainfall collection sites latitude/longitude
+```{r}
+
+df_rain <- data.frame(
+  station = c('BLM', 'NIP', 'PAS', 'PSB', 'SMB'),
+  latitude = c(35.394718, 35.019000, 35.628582, 35.673054, 35.373890),
+  longitude = c(-120.352501, 	-120.466000, -120.684334, -120.626114, -120.637497)
+)
+
+```
+
+
+# creates df of surfrider collection sites
+```{r}
+
+df_surf <- surfrider %>%
+  distinct(site.name, .keep_all = TRUE) %>%
+  select(c(site.name, latitude, longitude))
+
+```
+
+
+# creates df of government collection sites
+```{r}
+
+df_gov <- gov %>%
+  distinct(StationName, .keep_all = TRUE) %>%
+  select(StationName, TargetLatitude, TargetLongitude) %>%
+  # only keep sites with longitude starting with either -120 or -121
+  # only keep sites with latitude starting with either 
+  filter(
+    ((TargetLongitude + 120) >= -2 & (TargetLongitude + 120) < 0),
+    TargetLatitude <= 36 & TargetLatitude >= 35
+  )
+
+```
+
+
+
+
+# Map of rain sites + sampling collection sites
+```{r}
+
+leaflet() %>%
+  addProviderTiles(providers$OpenStreetMap) %>%
+  addCircleMarkers(
+    data = df_rain,
+    lng = ~longitude,
+    lat = ~latitude,
+    popup = ~station,
+    radius = 6,
+    color = "blue",
+    fillOpacity = 0.8
+  ) %>%
+  addCircleMarkers(
+    data = df_surf,
+    lng = ~longitude,
+    lat = ~latitude,
+    popup = ~site.name,
+    radius = 6,
+    color = "red",
+    fillOpacity = 0.8
+  ) %>%
+  addCircleMarkers(
+    data = df_gov,
+    lng = ~TargetLongitude,
+    lat = ~TargetLatitude,
+    popup = ~StationName,
+    radius = 6,
+    color = "yellow",
+    fillOpacity = 0.8
+  ) %>%
+  addLegend(
+    position = "bottomright",
+    colors = c("yellow", "red", "blue"),
+    labels = c(
+      "Government Sampling Sites",
+      "Surfrider Sampling Sites",
+      "Rainfall Collection Sites"
+    ),
+    title = "Monitoring Sites",
+    opacity = 0.8
+  ) %>%
+  addControl(
+    html = "<h3 style='margin: 5px;'>
+              Water Quality and Rainfall Monitoring Sites in San Luis Obispo County
+            </h3>",
+    position = "topleft"
+  )
+
+```
+
+
+
+
+
+
+
+
+
+
+
+
+
+
